@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>Time Value Calculator</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+background:#0f172a;
+color:white;
+font-family:Arial;
+text-align:center;
+padding-top:50px;
+}
+
+h1{font-size:40px;}
+
+input,select{
+padding:10px;
+font-size:18px;
+border-radius:8px;
+border:none;
+margin:5px;
+}
+
+button{
+padding:12px 20px;
+font-size:18px;
+border-radius:8px;
+border:none;
+background:#22c55e;
+color:white;
+cursor:pointer;
+}
+
+button:hover{
+background:#16a34a;
+}
+
+#stats,#moneyCounter,#buyResult,#timeResult,#aiAdvice{
+margin-top:25px;
+font-size:20px;
+}
+
+hr{
+margin:40px;
+border:none;
+border-top:1px solid #334155;
+}
+
+.topbar{
+position:absolute;
+top:10px;
+right:10px;
+}
+
+canvas{
+max-width:800px;
+margin:auto;
+}
+
+table{
+margin:auto;
+border-collapse:collapse;
+}
+
+td,th{
+padding:8px 15px;
+border-bottom:1px solid #334155;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="topbar">
+<select id="langSelect" onchange="setLang(this.value)">
+<option value="ua">UA</option>
+<option value="en">EN</option>
+</select>
+</div>
+
+<h1 id="title">💰 Скільки коштує твій час</h1>
+
+<p id="salaryLabel">Введи зарплату</p>
+
+<input id="salary" type="number" placeholder="2000">
+
+<br>
+
+<select id="salaryType">
+<option value="monthly">Місячна</option>
+<option value="yearly">Річна</option>
+</select>
+
+<select id="salaryCurrency">
+<option value="UAH">₴ UAH</option>
+<option value="USD">$ USD</option>
+<option value="EUR">€ EUR</option>
+<option value="GBP">£ GBP</option>
+</select>
+
+<br>
+
+<button id="startBtn" onclick="start()">Порахувати зарплату</button>
+
+<div id="stats"></div>
+
+<div id="moneyCounter"></div>
+
+<canvas id="moneyChart"></canvas>
+<br>
+<button onclick="resetChart()">Reset Chart</button>
+
+<hr>
+
+<h2 id="buyTitle">🛒 Скільки днів життя коштує покупка</h2>
+
+<input id="price" type="number" placeholder="10000">
+
+<br>
+
+<select id="priceCurrency">
+<option value="UAH">₴ UAH</option>
+<option value="USD">$ USD</option>
+<option value="EUR">€ EUR</option>
+<option value="GBP">£ GBP</option>
+</select>
+
+<br>
+
+<button onclick="calculateBuy()" id="buyBtn">Порахувати покупку</button>
+
+<div id="buyResult"></div>
+
+<div id="aiAdvice"></div>
+
+<hr>
+
+<h2 id="timeTitle">⏱ Витрачений час</h2>
+
+<input id="siteName" type="text" placeholder="Назва сайту/гри">
+
+<input id="minutesSpent" type="number" placeholder="Кількість">
+
+<br>
+
+<select id="timeUnit">
+<option value="minutes">Хвилини</option>
+<option value="hours">Години</option>
+</select>
+
+<br>
+
+<button onclick="calculateTime()" id="timeBtn">Порахувати час</button>
+
+<div id="timeResult"></div>
+
+<hr>
+
+<h2>🎮 Life Time Spent</h2>
+
+<input id="yearsGaming" type="number" placeholder="Years playing">
+
+<br>
+
+<button onclick="calculateLifeSpent()">Calculate</button>
+
+<div id="lifeResult"></div>
+
+<h2>🌍 Global Salary Ranking</h2>
+
+<table>
+
+<tr>
+<th>Country</th>
+<th>Avg Monthly Salary</th>
+</tr>
+
+<tr><td>🇺🇸 USA</td><td>$4500</td></tr>
+<tr><td>🇩🇪 Germany</td><td>$4000</td></tr>
+<tr><td>🇬🇧 UK</td><td>$3800</td></tr>
+<tr><td>🇵🇱 Poland</td><td>$2000</td></tr>
+<tr><td>🇺🇦 Ukraine</td><td>$600</td></tr>
+<tr><td>🇮🇳 India</td><td>$350</td></tr>
+
+</table>
+
+<script>
+
+let perSecond=0
+let perHour=0
+let earned=0
+let lang="ua"
+let liveRates=null
+let chart
+let chartData=[]
+let chartLabels=[]
+let seconds=0
+
+fetch("https://open.er-api.com/v6/latest/USD")
+.then(res=>res.json())
+.then(data=>{liveRates=data.rates})
+
+const texts={
+
+ua:{
+title:"💰 Скільки коштує твій час",
+salaryLabel:"Введи зарплату",
+monthly:"Місячна",
+yearly:"Річна",
+startButton:"Порахувати зарплату",
+
+buyTitle:"🛒 Скільки днів життя коштує покупка",
+calculateBuy:"Порахувати покупку",
+
+timeTitle:"⏱ Витрачений час",
+calculateTime:"Порахувати час",
+
+sitePlaceholder:"Назва сайту/гри",
+timePlaceholder:"Кількість",
+
+minutes:"Хвилини",
+hours:"Години",
+
+earned:"Ти вже заробив",
+
+daysNeeded:"Потрібно приблизно {days} днів роботи",
+
+aiCheap:"🤖 Хороша покупка",
+aiMedium:"🤖 Можна купити, але подумай",
+aiExpensive:"🤖 Дуже дорого — краще не купувати"
+
+},
+
+en:{
+title:"💰 How much is your time worth",
+salaryLabel:"Enter salary",
+monthly:"Monthly",
+yearly:"Yearly",
+startButton:"Calculate salary",
+
+buyTitle:"🛒 How many work days this purchase costs",
+calculateBuy:"Calculate purchase",
+
+timeTitle:"⏱ Time spent",
+calculateTime:"Calculate time",
+
+sitePlaceholder:"Site/Game name",
+timePlaceholder:"Amount",
+
+minutes:"Minutes",
+hours:"Hours",
+
+earned:"You have earned",
+
+daysNeeded:"You need about {days} work days",
+
+aiCheap:"🤖 Good purchase",
+aiMedium:"🤖 Maybe worth it",
+aiExpensive:"🤖 Too expensive"
+
+}
+
+}
+
+function setLang(l){
+
+lang=l
+
+document.getElementById("title").innerText=texts[lang].title
+document.getElementById("salaryLabel").innerText=texts[lang].salaryLabel
+document.getElementById("startBtn").innerText=texts[lang].startButton
+document.getElementById("buyTitle").innerText=texts[lang].buyTitle
+document.getElementById("buyBtn").innerText=texts[lang].calculateBuy
+document.getElementById("timeTitle").innerText=texts[lang].timeTitle
+document.getElementById("timeBtn").innerText=texts[lang].calculateTime
+
+document.getElementById("siteName").placeholder=texts[lang].sitePlaceholder
+document.getElementById("minutesSpent").placeholder=texts[lang].timePlaceholder
+
+document.querySelector("#salaryType option[value='monthly']").textContent=texts[lang].monthly
+document.querySelector("#salaryType option[value='yearly']").textContent=texts[lang].yearly
+
+document.querySelector("#timeUnit option[value='minutes']").textContent=texts[lang].minutes
+document.querySelector("#timeUnit option[value='hours']").textContent=texts[lang].hours
+
+}
+
+function start(){
+
+let salary=parseFloat(document.getElementById("salary").value)
+let type=document.getElementById("salaryType").value
+let curr=document.getElementById("salaryCurrency").value
+
+if(type==="yearly") salary/=12
+
+let salaryUSD=salary/liveRates[curr]
+
+perHour=salaryUSD/160
+
+let perMinute=perHour/60
+
+perSecond=perMinute/60
+
+document.getElementById("stats").innerHTML=
+
+(lang==="ua" ? "Година: " : "Hour: ") + (perHour*liveRates[curr]).toFixed(2)+" "+curr+"<br>"+
+(lang==="ua" ? "Хвилина: " : "Minute: ") + (perMinute*liveRates[curr]).toFixed(2)+" "+curr+"<br>"+
+(lang==="ua" ? "Секунда: " : "Second: ") + (perSecond*liveRates[curr]).toFixed(4)+" "+curr
+
+createChart()
+
+setInterval(()=>{
+
+seconds++
+
+earned+=perSecond
+
+let value=(earned*liveRates[curr]).toFixed(2)
+
+document.getElementById("moneyCounter").innerText=texts[lang].earned+": "+value+" "+curr
+
+chartData.push(value)
+chartLabels.push(seconds+"s")
+
+chart.update()
+
+},1000)
+
+}
+
+function createChart(){
+
+chart=new Chart(document.getElementById("moneyChart"),{
+type:"line",
+data:{
+labels:chartLabels,
+datasets:[{
+label:"Money Growth",
+data:chartData
+}]
+},
+options:{
+responsive:true,
+scales:{
+x:{title:{display:true,text:"Time"}},
+y:{title:{display:true,text:"Money"}}
+}
+}
+})
+
+}
+
+function calculateBuy(){
+
+let price=parseFloat(document.getElementById("price").value)
+let currency=document.getElementById("priceCurrency").value
+
+let priceUSD=price/liveRates[currency]
+
+let hours=priceUSD/perHour
+
+let days=hours/8
+
+document.getElementById("buyResult").innerText=
+
+texts[lang].daysNeeded.replace("{days}",days.toFixed(1))
+
+let advice=""
+
+if(days<3) advice=texts[lang].aiCheap
+else if(days<14) advice=texts[lang].aiMedium
+else advice=texts[lang].aiExpensive
+
+document.getElementById("aiAdvice").innerText=advice
+
+}
+
+function calculateTime(){
+
+let value=parseFloat(document.getElementById("minutesSpent").value)
+let unit=document.getElementById("timeUnit").value
+
+let minutes=unit==="hours"?value*60:value
+
+let money=perSecond*minutes*60
+
+let curr=document.getElementById("salaryCurrency").value
+
+money=(money*liveRates[curr]).toFixed(2)
+
+document.getElementById("timeResult").innerText=
+
+"≈ "+money+" "+curr
+
+}
+
+function resetChart(){
+
+chartData.length=0
+chartLabels.length=0
+
+earned=0
+seconds=0
+
+chart.update()
+
+document.getElementById("moneyCounter").innerText=""
+
+}
+
+function calculateLifeSpent(){
+
+let years=parseFloat(document.getElementById("yearsGaming").value)
+
+if(!years) return
+
+let hours=years*365*2
+
+let days=hours/24
+
+let result=""
+
+if(lang==="ua"){
+result="Ти витратив приблизно "+days.toFixed(0)+" днів життя"
+}
+else{
+result="You spent about "+days.toFixed(0)+" days of your life"
+}
+
+document.getElementById("lifeResult").innerText=result
+
+}
+
+</script>
+
+</body>
+</html>
